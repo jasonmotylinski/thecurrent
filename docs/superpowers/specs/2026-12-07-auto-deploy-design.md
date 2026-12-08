@@ -85,3 +85,19 @@ Exact retry count on the health check; whether the public-URL check is fatal
 
 The nightly luigi `Unfulfilled dependencies` false-negative (ksbr/kwss) and the
 seven dead station scrapers are separate investigations.
+
+## Implemented (2026-12-08)
+
+- `864ad60` workflow + rewritten `deploy.sh` + this doc · `b8961ee` script-shape
+  fix · `e02b53b` cache-boundary fix, deployed by the action.
+- Bootstrap ordering gotcha: the commit that *adds* the workflow cannot be
+  deployed by it, because the box still has the old `deploy.sh` until something
+  updates it. The first push went red for exactly that reason (old script dies on
+  `redis-cli`). The fix is a one-time manual `git fetch && git reset --hard
+  origin/master` on the box, after which every push deploys itself.
+- `appleboy/ssh-action@v1.0.3` gotcha: a multi-line `script:` using `if/fi` exits
+  1 on the server with **no output at all**, and the step's `env:` block is not
+  exported into the SSH session (`$UPDATE_DEPS` arrives empty). Pass a single
+  line and interpolate the flag with an Actions expression, as nesbtc does.
+- Verified live: `/var/log/thecurrent_deploy.log` has one line per deploy, and all
+  11 diskcache entries now carry `expire_time` = 02:20 EST rather than 01:05 EST.
