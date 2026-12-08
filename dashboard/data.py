@@ -3,10 +3,12 @@ import logging
 import pandas as pd
 from io import StringIO
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from db import get_cache, get_engine
 
 log = logging.getLogger(config.LOGGER_NAME)
 SQL_ROOT ="sql/"
+EASTERN = ZoneInfo("America/New_York")
 
 def get_yesterday():
     """Calculates yesterday's date based on today's UTC
@@ -26,15 +28,23 @@ def get_last_week_range():
     start_date=datetime.now(timezone.utc) - timedelta(days=7)
     return {"start_date": start_date.date(), "end_date": end_date.date()}
 
-def tomorrow_at_105_am_est():
-    """Calculates seconds until tomorrow at 1:05am eastern time. Used to expire the cache at night.
+def next_cache_boundary_secs():
+    """Calculates seconds until the next nightly cache-expiry boundary (2:20am eastern).
+
+    The boundary must fall after the nightly pipeline finishes: transforms run at
+    1:45am ET and playlists at 2:05am ET. Expiring before those run re-caches the
+    pre-transform snapshot for another full day, which is how the site ends up a
+    day behind. Expressed in America/New_York rather than a fixed UTC offset so the
+    boundary stays at 2:20am local across DST changes.
 
     Returns:
         float: Seconds until expiry
     """
-    tomorrow_utc=datetime.now(timezone.utc) + timedelta(days=1)
-    dt=datetime(tomorrow_utc.year, tomorrow_utc.month,tomorrow_utc.day, 6, 5, tzinfo=timezone.utc)
-    return (dt - datetime.now(timezone.utc)).total_seconds()
+    now = datetime.now(EASTERN)
+    dt = now.replace(hour=2, minute=20, second=0, microsecond=0)
+    if dt <= now:
+        dt += timedelta(days=1)
+    return (dt - now).total_seconds()
 
 def in_5_minutes():
     """Returns 5 minutes in seconds. Used to expire the cache in 5 minutes.
@@ -105,7 +115,7 @@ def get_last_updated():
         datetime: The most recent played_at date for all songs
     """
     filename="last_updated.sql"
-    df=get_data(filename,tomorrow_at_105_am_est())
+    df=get_data(filename,next_cache_boundary_secs())
     return df["played_at"].max()
 
 def get_title_timeseries(artist, title, start_date, end_date, service_id=1):
@@ -121,7 +131,7 @@ def get_title_timeseries(artist, title, start_date, end_date, service_id=1):
         "end_date_week": int(end_date.strftime("%U"))
     }
     
-    df=get_data(filename,tomorrow_at_105_am_est(), params)
+    df=get_data(filename,next_cache_boundary_secs(), params)
     df["yw"]=df["yw"].astype("str")
     return df
 
@@ -135,7 +145,7 @@ def get_popular_artist_title_last_week(service_id=1):
         "start_date": last_week["start_date"]
     }
   
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_artist_titles_from_yesterday():
     yesterday = get_yesterday().date()
@@ -147,7 +157,7 @@ def get_artist_titles_from_yesterday():
         "end_date": end_date
     }
 
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_popular_artist_last_week(service_id=1):
     last_week=get_last_week_range()
@@ -157,21 +167,21 @@ def get_popular_artist_last_week(service_id=1):
         "end_date": last_week["end_date"],
         "start_date": last_week["start_date"]
     }
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_popular_all_time_timeseries(service_id):
     params={
         "service_id": service_id
     }
     filename='popular_all_time_timeseries.sql'
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_popular_all_time(service_id, start_date=None, end_date=None):
     params={
         "service_id": service_id
     }
     filename='popular_all_time.sql'
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_popular_day_hour_data(SERVICE_ID, hour, day_of_week):
     params={
@@ -188,7 +198,7 @@ def get_new_last_90_days(service_id=1):
         "service_id": service_id
     }
     filename='new_last_90_days.sql'
-    return get_data(filename,tomorrow_at_105_am_est(), params)
+    return get_data(filename,next_cache_boundary_secs(), params)
 
 def _execute_sql_with_wildcards(filename, params, cache_expire_secs):
     """Execute SQL that contains ILIKE wildcards (% characters).
@@ -243,7 +253,7 @@ def get_artist_analytics(artist):
     params = {
         "artist": artist.replace("'", "''")
     }
-    return _execute_sql_with_wildcards(filename, params, tomorrow_at_105_am_est())
+    return _execute_sql_with_wildcards(filename, params, next_cache_boundary_secs())
 
 def get_artist_top_songs(artist):
     """Get top 5 songs by an artist across all stations.
@@ -258,7 +268,7 @@ def get_artist_top_songs(artist):
     params = {
         "artist": artist.replace("'", "''")
     }
-    return _execute_sql_with_wildcards(filename, params, tomorrow_at_105_am_est())
+    return _execute_sql_with_wildcards(filename, params, next_cache_boundary_secs())
 
 def get_artist_top_songs_timeseries(artist):
     """Get timeseries play data for an artist's top 5 songs across all stations.
@@ -273,7 +283,7 @@ def get_artist_top_songs_timeseries(artist):
     params = {
         "artist": artist.replace("'", "''")
     }
-    return _execute_sql_with_wildcards(filename, params, tomorrow_at_105_am_est())
+    return _execute_sql_with_wildcards(filename, params, next_cache_boundary_secs())
 
 def get_song_analytics(artist, title):
     """Get cross-station play analytics for a specific song.
@@ -290,7 +300,7 @@ def get_song_analytics(artist, title):
         "artist": artist.replace("'", "''"),
         "title": title.replace("'", "''")
     }
-    return _execute_sql_with_wildcards(filename, params, tomorrow_at_105_am_est())
+    return _execute_sql_with_wildcards(filename, params, next_cache_boundary_secs())
 
 def get_popular_artist_title_timeseries(service_id):
     """Get weekly play timeseries for top 10 popular songs of a station.
@@ -306,7 +316,7 @@ def get_popular_artist_title_timeseries(service_id):
     """
     filename = 'popular_artist_title_timeseries.sql'
     params = {"service_id": service_id}
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_station_exclusives(service_id):
     """Get artists played exclusively on one station in the last 90 days.
@@ -319,7 +329,7 @@ def get_station_exclusives(service_id):
     """
     filename = 'station_exclusives.sql'
     params = {"service_id": service_id}
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_deep_cuts():
     """Get songs with low play counts but played across multiple stations.
@@ -331,7 +341,7 @@ def get_deep_cuts():
         DataFrame: Songs played on 4+ stations with low total plays
     """
     filename = 'deep_cuts.sql'
-    return get_data(filename, tomorrow_at_105_am_est())
+    return get_data(filename, next_cache_boundary_secs())
 
 def get_genre_by_hour(service_id):
     """Get genre distribution by hour of day for a station.
@@ -344,7 +354,7 @@ def get_genre_by_hour(service_id):
     """
     filename = 'genre_by_hour.sql'
     params = {"service_id": service_id}
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_station_hidden_gems(service_id):
     """Get songs this station champions that aren't getting play elsewhere.
@@ -357,7 +367,7 @@ def get_station_hidden_gems(service_id):
     """
     filename = 'station_hidden_gems.sql'
     params = {"service_id": service_id}
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_top_100_songs_current_year(service_id):
     """Get top 100 songs for current calendar year for a station.
@@ -370,7 +380,7 @@ def get_top_100_songs_current_year(service_id):
     """
     filename = 'top_100_songs_current_year.sql'
     params = {"service_id": service_id}
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
 
 def get_top_100_songs_timeseries(service_id):
     """Get monthly play timeseries for top 100 songs of current year.
@@ -386,4 +396,4 @@ def get_top_100_songs_timeseries(service_id):
     """
     filename = 'top_100_songs_timeseries.sql'
     params = {"service_id": service_id}
-    return get_data(filename, tomorrow_at_105_am_est(), params)
+    return get_data(filename, next_cache_boundary_secs(), params)
