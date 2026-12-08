@@ -170,10 +170,22 @@ class InsertDayData(luigi.Task):
         task = sub_import("pipelines.{0}.csv_tasks.ConvertDayJsonToCsv".format(self.service_name)) 
         yield task(self.date)
 
+    def output(self):
+        """Sentinel marking this service/date as loaded.
+
+        Needed because luigi 3.x treats a task with no outputs as never complete
+        (Task.complete() returns False when flatten(self.output()) is empty), so
+        BackfillLastXDaysData kept re-queueing these deps and then failed with
+        "Unfulfilled dependencies at run time" for every service every night.
+        """
+        return luigi.LocalTarget("output/{0}/inserted/{1}.done".format(
+            self.service_name, self.date.strftime("%Y%m%d")), format=UTF8)
+
     def run(self):
         """Reads the data output from the ConvertDayJsonToCsv task and inserts the data into the database.
         Checks for duplicates using the id column 
         """
+        con = sqlite3.connect(config.DB)
         with self.input()[0].open('r') as f:
             reader=csv.DictReader(f, delimiter=',', quoting=csv.QUOTE_ALL)
             for row in reader:
@@ -181,7 +193,6 @@ class InsertDayData(luigi.Task):
                     FROM songs
                     WHERE id='{id}'
                     LIMIT 1""".format(id=row['id'])
-                con = sqlite3.connect(config.DB)
                 results=con.execute(t).fetchall()
                 if(len(results))==0:
                     try:
@@ -200,15 +211,17 @@ class InsertDayData(luigi.Task):
                                                                 songs_by_artist=clean_str(row['songs_by_artist']), album_mbid=clean_str(row['album_mbid']), art_url=clean_str(row['art_url']),
                                                                 year=clean_str(row['year']), month=clean_str(row['month']), day=clean_str(row['day']), day_of_week=clean_str(row['day_of_week']), week=clean_str(row['week']),
                                                                 hour=clean_str(row['hour']))
-                        print(t)
                         con.execute(t)
                         con.commit()
                     except Exception as e:
                         print("Error inserting row: {0}".format(row))
                         raise e
-                con.close()
+        con.close()
+        os.makedirs("output/{0}/inserted".format(self.service_name), exist_ok=True)
+        with self.output().open('w') as done:
+            done.write(datetime.now().isoformat())
 
-class InsertDayRangeData(luigi.Task):
+class InsertDayRangeData(luigi.WrapperTask):
     """Inserts the start to end date range of data into the databse"""
     end_date=luigi.DateParameter()
     start_date=luigi.DateParameter()
@@ -218,8 +231,12 @@ class InsertDayRangeData(luigi.Task):
         for d in [self.start_date+timedelta(days=x) for x in range((self.end_date-self.start_date).days + 1)]:
             yield InsertDayData(d, self.service_name)
 
-class BackfillLastXDaysData(luigi.Task):
-    """Inserts the last X amount of days data into the databse. Helpful for running daily."""
+class BackfillLastXDaysData(luigi.WrapperTask):
+    """Inserts the last X amount of days data into the databse. Helpful for running daily.
+
+    A WrapperTask: it has no work of its own, only InsertDayData deps, which now
+    report completion themselves.
+    """
     last_x_days=luigi.IntParameter()
     service_name = luigi.Parameter()
 

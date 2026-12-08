@@ -1,6 +1,7 @@
 import config
 import csv
 import luigi
+import os
 import sqlite3
 
 from datetime import datetime, timedelta
@@ -41,7 +42,13 @@ class InsertDayDataMysql(mysqldb.CopyToTable):
 class InsertDayData(luigi.Task):
     date = luigi.DateParameter()
 
+    def output(self):
+        """Sentinel marking this date as loaded (see pipelines.InsertDayData.output)."""
+        return luigi.LocalTarget("output/thecurrent/inserted/{0}.done".format(
+            self.date.strftime("%Y%m%d")))
+
     def run(self):
+        con = sqlite3.connect(config.DB)
         with self.input()[0].open('r') as f:
             reader=csv.DictReader(f, delimiter=',', quoting=csv.QUOTE_ALL)
             for row in reader:
@@ -49,7 +56,6 @@ class InsertDayData(luigi.Task):
                     FROM songs
                     WHERE id='{id}'
                     LIMIT 1""".format(id=row['id'])
-                con = sqlite3.connect(config.DB)
                 results=con.execute(t).fetchall()
                 if(len(results))==0:
                     t="""INSERT INTO songs VALUES({id}, {artist}, {title}, {album}, {played_at}, {duration}, {service_id},
@@ -67,10 +73,12 @@ class InsertDayData(luigi.Task):
                                                             songs_by_artist=clean_str(row['songs_by_artist']), album_mbid=clean_str(row['album_mbid']), art_url=clean_str(row['art_url']),
                                                             year=clean_str(row['year']), month=clean_str(row['month']), day=clean_str(row['day']), day_of_week=clean_str(row['day_of_week']), week=clean_str(row['week']),
                                                             hour=clean_str(row['hour']))
-                    print(t)
                     con.execute(t)
                     con.commit()
-                    
+        con.close()
+        os.makedirs("output/thecurrent/inserted", exist_ok=True)
+        with self.output().open('w') as done:
+            done.write(datetime.now().isoformat())
 
     def requires(self):
         """Requires."""

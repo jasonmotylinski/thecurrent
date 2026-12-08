@@ -1,0 +1,14 @@
+# thecurrent logs on server01 are written by crontab `>>` redirects, so a new file
+# must be created after rotation (the next cron run reopens it). Install with:
+#   sudo cp scripts/server01/logrotate.thecurrent /etc/logrotate.d/thecurrent
+# Without this, thecurrent_daily_pipeline.log and thecurrent_run_playlists_live.log
+# grow forever (they reached 1.4 GB and 1.0 GB by 2026-12-07).
+/var/log/thecurrent/*.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0644 jason jason
+}
