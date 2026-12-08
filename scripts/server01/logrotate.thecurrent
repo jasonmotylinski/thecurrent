@@ -3,7 +3,10 @@
 #   sudo cp scripts/server01/logrotate.thecurrent /etc/logrotate.d/thecurrent
 # Without this, thecurrent_daily_pipeline.log and thecurrent_run_playlists_live.log
 # grow forever (they reached 1.4 GB and 1.0 GB by 2026-12-07).
+# su is required: /var/log/thecurrent is 0777, and logrotate refuses to touch logs
+# in a world-writable directory without it.
 /var/log/thecurrent/*.log {
+    su jason jason
     weekly
     rotate 8
     compress
