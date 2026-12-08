@@ -26,18 +26,11 @@ jobs:
     steps:
       - name: Deploy
         uses: appleboy/ssh-action@v1.0.3
-        env:
-          UPDATE_DEPS: ${{ inputs.update_dependencies }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          # make a non-zero exit on the server fail the run instead of printing it
-          script_stop: true
-          script: |
-            cd /var/projects/thecurrent
-            if [ "$UPDATE_DEPS" = "true" ]; then
-              ./scripts/prod/deploy.sh --with-deps
-            else
-              ./scripts/prod/deploy.sh
-            fi
+          # One line, interpolated by Actions rather than by the remote shell:
+          # the multi-line if/fi form exits 1 on the server without any output
+          # (and inputs.* is not exported into the SSH session anyway).
+          script: cd /var/projects/thecurrent && ./scripts/prod/deploy.sh ${{ inputs.update_dependencies && '--with-deps' || '' }}
