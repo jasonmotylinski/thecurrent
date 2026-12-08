@@ -146,7 +146,9 @@ class KCRW(object):
     SERVICE_NAME="kcrw"
     SERVICE_DISPLAY_NAME="89.9 KCRW"
     DAY_JSON="output/kcrw/json/by_day/{year}/{month:02d}/playlist_{year}{month:02d}{day:02d}.json"
-    DAY_URL="https://tracklist-api.kcrw.com/Simulcast/date/{date.year}/{date.month:02d}/{date.day:02d}?page_size=2000"
+    # 2000 is rejected outright since Aug 2026 (400 "page_size may not exceed 500"),
+    # which silently zeroed KCRW's day files. A KCRW day is ~90 plays, so 500 fits.
+    DAY_URL="https://tracklist-api.kcrw.com/Simulcast/date/{date.year}/{date.month:02d}/{date.day:02d}?page_size=500"
     DAY_CSV="output/kcrw/csv/{0}/{1}/{2}.csv"
     TITLE=SERVICE_DISPLAY_NAME + " Trends"
     LOGO="/assets/logos/KCRW_Logo_White.png"
