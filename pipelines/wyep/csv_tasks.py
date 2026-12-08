@@ -7,58 +7,62 @@ from pipelines.wyep.json_tasks import SaveDayJsonToLocal
 
 
 class ConvertDayJsonToCsv(BaseConvertDayJsonToCsv):
-    """Parse the articles from the JSON for the given day."""
+    """Parse songs from the JSON for the given day."""
     date = luigi.DateParameter()
 
     def __init__(self, *args, **kwargs):
         super(ConvertDayJsonToCsv, self).__init__(*args, **kwargs)
-        self.config=config.WYEP
+        self.config = config.WYEP
 
     def requires(self):
         """Requires."""
         yield SaveDayJsonToLocal(self.date)
 
     def get_rows(self, input):
-        """Run."""
+        """Parse NPR Cadence episodes (this station left Composer on 2026-06-22).
 
-        for p in json.load(input)["onToday"]:
-                records=p['playlist']
-                if records:
-                    for s in records:
-                        played_at=datetime.strptime(s["_start_time"]+"-06:00", "%m-%d-%Y %H:%M:%S%z")
-                        iso_year, iso_week, iso_weekday = played_at.isocalendar()
-                        album=None
-                        if 'collectionName' in s:
-                            album=s["collectionName"]
-                        yield[ create_id(played_at, s["artistName"], s["trackName"], config.WYEP.SERVICE_ID),
-                                s["artistName"],
-                                s["trackName"],
-                                album,
-                                played_at.isoformat(),
-                                s["_duration"], # Duration
-                                config.WYEP.SERVICE_ID, # Service ID
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                '',
-                                iso_year,
-                                played_at.strftime("%m"),
-                                played_at.strftime("%d"),
-                                played_at.strftime("%A"),
-                                iso_week,
-                                played_at.strftime("%H")]
+        songs[].artist is a list and start.local is ISO with the station's own offset,
+        so unlike the old Composer payload - where this file guessed '-06:00' for a
+        Pittsburgh station - the timestamp is taken as given.
+        """
+        for e in json.load(input).get("episodes", []):
+            for s in (e.get("episode") or {}).get("songs") or []:
+                if not s.get("title") or not s.get("artist"):
+                    continue
+                artist = ", ".join([a for a in s["artist"] if a])
+                played_at = datetime.fromisoformat(s["start"]["local"])
+                iso_year, iso_week, iso_weekday = played_at.isocalendar()
+                yield [
+                    create_id(played_at, artist, s["title"], config.WYEP.SERVICE_ID),
+                    artist,
+                    s["title"],
+                    s.get("album") or '',
+                    played_at.isoformat(),
+                    s.get("duration") or '',  # Duration, milliseconds
+                    config.WYEP.SERVICE_ID,  # Service ID
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    iso_year,
+                    played_at.strftime("%m"),
+                    played_at.strftime("%d"),
+                    played_at.strftime("%A"),
+                    iso_week,
+                    played_at.strftime("%H")
+                ]

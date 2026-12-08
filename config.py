@@ -170,7 +170,10 @@ class KUOM(object):
     TOP_10_PLAYLIST="https://open.spotify.com/playlist/3E8BsxdRjfe25XHo51ss2P"
 
 class KKXT(object):
-    DAY_URL="https://kkxt.tunegenie.com/api/v1/brand/nowplaying/"
+    # v1 (https://kkxt.tunegenie.com/api/v1/...) is retired: the whole S.tunegenie.com
+    # host 404s with "you need a software update". The API moved to api.tunegenie.com/v2
+    # with the brand in a param and a required apiid. Data available for a rolling ~90 days.
+    DAY_URL="https://api.tunegenie.com/v2/brand/nowplaying/"
     DAY_JSON="output/kkxt/json/by_day/{year}/{month:02d}/playlist_{year}{month:02d}{day:02d}.json"
     DAY_CSV="output/kkxt/csv/{0}/{1}/{2}.csv"
     SERVICE_ID=8
@@ -181,7 +184,9 @@ class KKXT(object):
     TITLE=SERVICE_DISPLAY_NAME + " Trends"
 
 class WEHM(object):
-    DAY_URL="https://wehm.tunegenie.com/api/v1/brand/nowplaying/"
+    # dead upstream, not here: TuneGenie's last published WEHM track is 2026-10-22 and
+    # every window returns []. Kept running as a canary for when they resume.
+    DAY_URL="https://api.tunegenie.com/v2/brand/nowplaying/"
     DAY_JSON="output/wehm/json/by_day/{year}/{month:02d}/playlist_{year}{month:02d}{day:02d}.json"
     DAY_CSV="output/wehm/csv/{0}/{1}/{2}.csv"
     SERVICE_ID=9
@@ -192,7 +197,7 @@ class WEHM(object):
     TITLE=SERVICE_DISPLAY_NAME + " Trends"
 
 class WNXP(object):
-    DAY_URL="https://wnxp.tunegenie.com/api/v1/brand/nowplaying/"
+    DAY_URL="https://api.tunegenie.com/v2/brand/nowplaying/"
     DAY_JSON="output/wnxp/json/by_day/{year}/{month:02d}/playlist_{year}{month:02d}{day:02d}.json"
     DAY_CSV="output/wnxp/csv/{0}/{1}/{2}.csv"
     SERVICE_ID=10
@@ -203,7 +208,12 @@ class WNXP(object):
     TITLE=SERVICE_DISPLAY_NAME + " Trends"
 
 class WYEP(object):
-    DAY_URL="https://api.composer.nprstations.org/v1/widget/50e451b6a93e91ee0a00028e/day?date={date.year}-{date.month:02d}-{date.day:02d}&format=json"
+    # NPR Composer still answers, but WYEP stopped writing playlists into it on
+    # 2026-06-22 (playlist: null). Its playlist now lives in NPR Cadence, which the
+    # station embeds on wyep.org. Verified same station: 51 of the 55 plays in the DB
+    # for 2026-06-21 are returned by this channel for that date.
+    DAY_URL="https://cadence.nprstations.org/api/cadence/widget/"
+    CHANNEL_ID="d969d497-6e65-4dba-9da9-637bb8006c44"
     DAY_JSON="output/wyep/json/by_day/{year}/{month:02d}/playlist_{year}{month:02d}{day:02d}.json"
     DAY_CSV="output/wyep/csv/{0}/{1}/{2}.csv"
     SERVICE_ID=11
@@ -251,7 +261,12 @@ class KWSS(object):
     TOP_10_PLAYLIST=""  # to be determined
 
 class WEXT(object):
-    DAY_URL="https://api.composer.nprstations.org/v1/widget/5182cfc4e1c891fe553a5b52/day?date={date.year}-{date.month:02d}-{date.day:02d}&format=json"
+    # moved to NPR Cadence for the same reason as WYEP (Composer playlist: null since
+    # 2026-08-12). This channel's schedule (Chris Wienk, Dave Michaels, Laura Grant,
+    # The Latin Alternative, station_wext_460) matches the old widget 5182cfc4e1c891fe553a5b52.
+    # SERVICE_DISPLAY_NAME says 90.1 WEXT, but both feeds are "The Exit 97.7" (Keene NY).
+    DAY_URL="https://cadence.nprstations.org/api/cadence/widget/"
+    CHANNEL_ID="40a54b80-8f93-418b-8141-44ad19daf42e"
     DAY_JSON="output/wext/json/by_day/{year}/{month:02d}/playlist_{year}{month:02d}{day:02d}.json"
     DAY_CSV="output/wext/csv/{0}/{1}/{2}.csv"
     SERVICE_ID=15
