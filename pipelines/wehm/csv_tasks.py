@@ -12,24 +12,32 @@ class ConvertDayJsonToCsv(BaseConvertDayJsonToCsv):
 
     def __init__(self, *args, **kwargs):
         super(ConvertDayJsonToCsv, self).__init__(*args, **kwargs)
-        self.config= config.WEHM
+        self.config = config.WEHM
 
     def requires(self):
         """Requires."""
         yield SaveDayJsonToLocal(self.date)
 
     def get_rows(self, input):
-        records=json.load(input)["response"]
-        for s in records :
+        """TuneGenie v2 returns a plain list; v1 wrapped it in {"response": [...]}.
+
+        Rows carry the station's own UTC offset in played_at, so keep only the ones
+        that fall on the day being processed (the request window is padded for DST).
+        Album is not in the payload - it costs a second request per song - and v2 has
+        no duration at all.
+        """
+        for s in json.load(input):
             played_at_dt = datetime.fromisoformat(s["played_at"])
+            if played_at_dt.date() != self.date:
+                continue
             iso_year, iso_week, iso_weekday = played_at_dt.isocalendar()
             yield [create_id(s["played_at"], s["artist"], s["song"], config.WEHM.SERVICE_ID),
                     s["artist"],
                     s["song"],
-                    '', # album
+                    '',  # album
                     s["played_at"],
-                    '', # Duration
-                    config.WEHM.SERVICE_ID, # Service ID
+                    '',  # Duration
+                    config.WEHM.SERVICE_ID,  # Service ID
                     '',
                     '',
                     '',
