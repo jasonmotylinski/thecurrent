@@ -1,0 +1,43 @@
+name: deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      update_dependencies:
+        description: 'Also pip install requirements.txt on the server (a push alone never changes dependencies)'
+        required: false
+        type: boolean
+        default: false
+
+# Two pushes must not interleave git reset --hard / systemctl restart.
+# Never cancelled mid-flight: a killed deploy leaves the server on a random commit.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to rawkit-01
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Deploy
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          UPDATE_DEPS: ${{ inputs.update_dependencies }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          # make a non-zero exit on the server fail the run instead of printing it
+          script_stop: true
+          script: |
+            cd /var/projects/thecurrent
+            if [ "$UPDATE_DEPS" = "true" ]; then
+              ./scripts/prod/deploy.sh --with-deps
+            else
+              ./scripts/prod/deploy.sh
+            fi
