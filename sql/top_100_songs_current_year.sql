@@ -7,7 +7,7 @@ SELECT
 FROM songs_day_of_week_hour
 WHERE
     service_id = %(service_id)s
-    AND year = 2025
+    AND year = %(year)s
     AND artist_normalized != ''
     AND title_normalized != ''
 GROUP BY

@@ -274,11 +274,45 @@ def get_genre_by_hour_route(service_name):
     except Exception as e:
         return api_error(str(e), 500)
 
+def parse_top_100_year():
+    """Parse the optional ?year=YYYY query parameter.
+
+    Returns:
+        tuple: (year, error_response). year defaults to the current calendar
+        year; error_response is None when valid.
+    """
+    year_arg = request.args.get('year')
+    if year_arg is None:
+        return data.current_year(), None
+    try:
+        year = int(year_arg)
+    except (TypeError, ValueError):
+        return None, api_error('Invalid year parameter. Use YYYY.')
+    current = data.current_year()
+    if year < 2000 or year > current:
+        return None, api_error(f'Invalid year. Expected 2000-{current}.')
+    return year, None
+
+@api_routes.route('/api/<service_name>/top-100/years')
+def get_top_100_years_route(service_name):
+    """Get the years available for the top 100 view, newest first."""
+    try:
+        df = data.get_top_100_years(config.SERVICES[service_name].SERVICE_ID)
+        years = [int(year) for year in df['year'].tolist()] if not df.empty else []
+        return api_response(years)
+    except Exception as e:
+        return api_error(str(e), 500)
+
 @api_routes.route('/api/<service_name>/top-100/current-year')
 def get_top_100_current_year(service_name):
-    """Get top 100 songs for current calendar year."""
+    """Get top 100 songs for a calendar year (defaults to the current year)."""
+    year, error = parse_top_100_year()
+    if error:
+        return error
     try:
-        df = data.get_top_100_songs_current_year(config.SERVICES[service_name].SERVICE_ID)
+        df = data.get_top_100_songs_current_year(
+            config.SERVICES[service_name].SERVICE_ID, year=year
+        )
         records = df.to_dict('records')
         return api_response(records)
     except Exception as e:
@@ -287,8 +321,13 @@ def get_top_100_current_year(service_name):
 @api_routes.route('/api/<service_name>/top-100/current-year/timeseries')
 def get_top_100_timeseries_route(service_name):
     """Get monthly timeseries data for top 100 songs in a single batch call."""
+    year, error = parse_top_100_year()
+    if error:
+        return error
     try:
-        df = data.get_top_100_songs_timeseries(config.SERVICES[service_name].SERVICE_ID)
+        df = data.get_top_100_songs_timeseries(
+            config.SERVICES[service_name].SERVICE_ID, year=year
+        )
         records = df.to_dict('records')
         # Convert month to ISO format
         for record in records:

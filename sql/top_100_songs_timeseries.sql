@@ -7,7 +7,7 @@ WITH top_songs AS (
         SUM(ct) AS total_plays
     FROM songs_day_of_week_hour
     WHERE service_id = %(service_id)s
-        AND year = 2025
+        AND year = %(year)s
         AND artist_normalized != ''
         AND title_normalized != ''
     GROUP BY artist_normalized, title_normalized
@@ -18,7 +18,8 @@ months AS (
     SELECT DISTINCT
         DATE_TRUNC('month', played_at) as month
     FROM songs_day_of_week_hour
-    WHERE year = 2025
+    WHERE service_id = %(service_id)s
+        AND year = %(year)s
     ORDER BY month
 )
 SELECT
@@ -33,6 +34,6 @@ LEFT JOIN songs_day_of_week_hour s
     AND s.title_normalized = ts.title_normalized
     AND DATE_TRUNC('month', s.played_at) = m.month
     AND s.service_id = %(service_id)s
-    AND s.year = 2025
+    AND s.year = %(year)s
 GROUP BY ts.artist, ts.title, ts.artist_normalized, ts.title_normalized, m.month
 ORDER BY ts.artist, ts.title, m.month

@@ -1,16 +1,25 @@
 <!-- Top 100 Songs View -->
 <div v-if="currentView === 'top100'" class="top100-container">
-    <div class="row mb-3">
+    <div class="row mb-3 align-items-center">
         <div class="col">
             <button class="btn btn-outline-secondary" @click="setCurrentStation(currentStation, false); currentView = 'dashboard'">
                 &larr; Back to Dashboard
             </button>
         </div>
+        <div class="col-auto">
+            <label for="top100-year-select" class="form-label mb-0 me-2">Year</label>
+            <select id="top100-year-select"
+                    class="form-select form-select-sm d-inline-block w-auto"
+                    v-model.number="top100Year"
+                    @change="onTop100YearChange">
+                <option v-for="year in top100Years" :key="year" :value="year">${ year }</option>
+            </select>
+        </div>
     </div>
 
     <div class="row mb-4">
         <div class="col">
-            <p class="text-center text-muted" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Ranked by total play count from January 1, 2025 to present. Trend arrows compare first half vs second half of 2025. Sparklines show monthly trends." style="cursor: help;">Most played songs on ${ stationDisplayName } this year</p>
+            <p class="text-center text-muted" data-bs-toggle="tooltip" data-bs-placement="bottom" :data-bs-title="'Ranked by total play count in ' + top100Year + '. Trend arrows compare the first half vs the second half of ' + top100Year + '. Sparklines show monthly trends.'" style="cursor: help;">Most played songs on ${ stationDisplayName } in ${ top100Year }</p>
         </div>
     </div>
 
@@ -25,7 +34,7 @@
                             <th style="width: 30%;">Title</th>
                             <th style="width: 100px;">Plays</th>
                             <th class="text-center" style="width: 50px; cursor: help;" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="▲ = more plays in recent months, ▼ = fewer plays in recent months, ─ = stable">Trend</th>
-                            <th class="text-center" style="width: 200px; cursor: help;" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Monthly play count sparkline for 2025. Shows how popularity has changed over the year.">2025 Trend</th>
+                            <th class="text-center" style="width: 200px; cursor: help;" data-bs-toggle="tooltip" data-bs-placement="top" :data-bs-title="'Monthly play count sparkline for ' + top100Year + '. Shows how popularity has changed over the year.'">${ top100Year } Trend</th>
                         </tr>
                     </thead>
                     <tbody>

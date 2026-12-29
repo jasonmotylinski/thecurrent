@@ -14,7 +14,11 @@ init_logging(app)
 @app.route('/')
 def index():
     app.logger.info('Serving index page')
-    return render_template('index.html', station_title='Radio Dashboard')
+    return render_template(
+        'index.html',
+        station_title='Radio Dashboard',
+        default_year=data.current_year()
+    )
 
 @app.route('/assets/<path:filename>')
 def serve_asset(filename):

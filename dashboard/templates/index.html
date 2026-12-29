@@ -36,7 +36,7 @@
                             currentView === 'analytics'
                                 ? (analyticsType === 'artist' ? 'Artist trends' : 'Song trends')
                                 : currentView === 'top100'
-                                    ? 'Top 100 Songs of 2025'
+                                    ? 'Top 100 Songs of ' + top100Year
                                     : stationTitle
                         }</h1>
                     </div>
@@ -53,6 +53,9 @@
     <!-- Bootstrap JS Bundle (includes Popper.js for tooltip positioning) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Custom JavaScript (load in dependency order) -->
+    <script>
+        window.TOP100_DEFAULT_YEAR = {{ default_year }};
+    </script>
     <script src="/assets/js/constants.js"></script>
     <script src="/assets/js/utils.js"></script>
     <script src="/assets/js/charts.js"></script>

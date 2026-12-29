@@ -18,6 +18,14 @@ def get_yesterday():
     """
     return datetime.now(timezone.utc) - timedelta(days=1)
 
+def current_year():
+    """Current calendar year in US Eastern time (the stations' local time).
+
+    Returns:
+        int: The current year
+    """
+    return datetime.now(EASTERN).year
+
 def get_last_week_range():
     """Calculates the date range for last week. 
 
@@ -369,31 +377,50 @@ def get_station_hidden_gems(service_id):
     params = {"service_id": service_id}
     return get_data(filename, next_cache_boundary_secs(), params)
 
-def get_top_100_songs_current_year(service_id):
-    """Get top 100 songs for current calendar year for a station.
+def get_top_100_songs_current_year(service_id, year=None):
+    """Get top 100 songs for a calendar year for a station.
 
     Args:
         service_id (int): The service/station ID
+        year (int, optional): The calendar year. Defaults to the current year.
 
     Returns:
         DataFrame: Top 100 songs with artist, title, total_plays
     """
+    if year is None:
+        year = current_year()
     filename = 'top_100_songs_current_year.sql'
-    params = {"service_id": service_id}
+    params = {"service_id": service_id, "year": int(year)}
     return get_data(filename, next_cache_boundary_secs(), params)
 
-def get_top_100_songs_timeseries(service_id):
-    """Get monthly play timeseries for top 100 songs of current year.
+def get_top_100_songs_timeseries(service_id, year=None):
+    """Get monthly play timeseries for top 100 songs of a calendar year.
 
     This batches the timeseries data for all top 100 songs in a single query,
     reducing the number of database queries from 100 to 1.
 
     Args:
         service_id (int): The service/station ID
+        year (int, optional): The calendar year. Defaults to the current year.
 
     Returns:
         DataFrame: Monthly play counts for each top song (artist, title, month, plays)
     """
+    if year is None:
+        year = current_year()
     filename = 'top_100_songs_timeseries.sql'
+    params = {"service_id": service_id, "year": int(year)}
+    return get_data(filename, next_cache_boundary_secs(), params)
+
+def get_top_100_years(service_id):
+    """Get the years that have plays for a station, newest first.
+
+    Args:
+        service_id (int): The service/station ID
+
+    Returns:
+        DataFrame: Distinct years with a single 'year' column
+    """
+    filename = 'top_100_years.sql'
     params = {"service_id": service_id}
     return get_data(filename, next_cache_boundary_secs(), params)

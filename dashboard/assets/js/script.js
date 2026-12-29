@@ -45,6 +45,8 @@ const app = createApp({
         // Top 100 state
         const top100Songs = ref([]);
         const top100Timeseries = ref([]);
+        const top100Year = ref(window.TOP100_DEFAULT_YEAR || new Date().getFullYear());
+        const top100Years = ref([]);
 
         // Popular songs timeseries state
         const popularSongsTimeseries = ref([]);
@@ -284,25 +286,59 @@ const app = createApp({
             await setCurrentStation(currentStation.value);
         };
 
+        const loadTop100Years = async (stationId) => {
+            try {
+                const years = await fetchStationData(stationId, 'top-100/years');
+                top100Years.value = Array.isArray(years) ? years : [];
+            } catch (error) {
+                console.error('Error loading top 100 years:', error);
+                top100Years.value = [];
+            }
+            if (top100Years.value.length === 0) {
+                top100Years.value = [top100Year.value];
+            } else if (!top100Years.value.includes(top100Year.value)) {
+                top100Year.value = top100Years.value[0];
+            }
+        };
+
+        const loadTop100Data = async (stationId) => {
+            const year = top100Year.value;
+            // Fetch both in parallel
+            const [songsData, timeseriesData] = await Promise.all([
+                fetchStationData(stationId, `top-100/current-year?year=${year}`),
+                fetchStationData(stationId, `top-100/current-year/timeseries?year=${year}`)
+            ]);
+
+            top100Songs.value = songsData;
+            top100Timeseries.value = timeseriesData;
+
+            await nextTick();
+            await renderTop100Sparklines();
+        };
+
         const loadTop100View = async (stationId) => {
             try {
                 pageLoading.value = true;
                 currentView.value = 'top100';
                 analyticsView.value = false;
 
-                // Fetch both in parallel
-                const [songsData, timeseriesData] = await Promise.all([
-                    fetchStationData(stationId, 'top-100/current-year'),
-                    fetchStationData(stationId, 'top-100/current-year/timeseries')
-                ]);
-
-                top100Songs.value = songsData;
-                top100Timeseries.value = timeseriesData;
-
-                await nextTick();
-                await renderTop100Sparklines();
+                await loadTop100Years(stationId);
+                await loadTop100Data(stationId);
             } catch (error) {
                 console.error('Error loading top 100:', error);
+                top100Songs.value = [];
+                top100Timeseries.value = [];
+            } finally {
+                pageLoading.value = false;
+            }
+        };
+
+        const onTop100YearChange = async () => {
+            try {
+                pageLoading.value = true;
+                await loadTop100Data(currentStation.value);
+            } catch (error) {
+                console.error('Error loading top 100 year:', error);
                 top100Songs.value = [];
                 top100Timeseries.value = [];
             } finally {
@@ -528,9 +564,11 @@ const app = createApp({
         // Initialize Bootstrap tooltips
         const initializeTooltips = () => {
             const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-            const tooltipList = [...tooltipTriggerList].map(
-                tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl)
-            );
+            tooltipTriggerList.forEach(tooltipTriggerEl => {
+                const existing = bootstrap.Tooltip.getInstance(tooltipTriggerEl);
+                if (existing) existing.dispose();
+                new bootstrap.Tooltip(tooltipTriggerEl);
+            });
         };
 
         // Lifecycle hooks
@@ -567,8 +605,8 @@ const app = createApp({
             initializeTooltips();
         });
 
-        // Reinitialize tooltips when view changes
-        watch(currentView, async () => {
+        // Reinitialize tooltips when view or top 100 year changes
+        watch([currentView, top100Year], async () => {
             await nextTick();
             initializeTooltips();
         });
@@ -613,7 +651,10 @@ const app = createApp({
             currentView,
             top100Songs,
             top100Timeseries,
+            top100Year,
+            top100Years,
             loadTop100View,
+            onTop100YearChange,
             calculateTrend,
             // Page loading
             pageLoading,
